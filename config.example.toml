@@ -1,0 +1,35 @@
+# Copy to config.toml and adjust. Everything runs locally by default; the
+# cloud role is the TESTED ALTERNATIVE — its egress passes the boundary.
+
+[models.chat]
+local_provider = "ollama"
+local_model = "qwen3:8b"
+cloud_provider = "anthropic"
+cloud_model = "claude-sonnet-5"
+
+[models.embedding]
+local_provider = "ollama"
+local_model = "nomic-embed-text"
+
+[routing]
+escalate_over_tokens = 100000
+
+[chunking]
+chunk_size = 400
+chunk_overlap = 60
+min_chunk_size = 5
+
+[surreal]
+url = "ws://localhost:8000/rpc"
+namespace = "clinigate"
+database = "clinigate"
+user = "root"
+password = "root"
+
+[chat]
+history_window = 10
+
+[boundary]
+policy = "redact"          # redact | block
+classifiers = ["regex"]    # regex | presidio
+audit_path = "data/audit.jsonl"

@@ -1,0 +1,12 @@
+You are answering a question from a clinic's document corpus. Use ONLY the
+context chunks below as your source of truth. Cite sources inline as
+[source:id]. If the chunks do not contain the answer, say so plainly.
+
+Question: {{ question }}
+
+Context:
+{% for c in chunks %}
+[{{ c.source }}] {{ c.content }}
+{% endfor %}
+
+Answer:

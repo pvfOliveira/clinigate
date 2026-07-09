@@ -1,0 +1,55 @@
+[project]
+name = "clinigate"
+version = "0.1.0"
+description = "Local-first, PII-aware clinic RAG with a controlled egress boundary"
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "esperanto>=2.20.0,<3",       # unified LLM/embedding factory (Ollama + cloud)
+    "content-core>=1.14.1,<2",    # file/URL -> markdown extraction
+    "ai-prompter>=0.4,<1",        # Jinja prompt rendering
+    "surrealdb>=1.0.4",           # local store: vector + BM25 + sessions
+    "typer>=0.12",
+    "numpy>=1.26",
+    "tiktoken>=0.7",
+    "pydantic>=2.9",
+    "python-dotenv>=1.0",
+    "fastapi>=0.104",
+    "uvicorn[standard]>=0.24",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.23",
+    "ruff>=0.5",
+    "httpx>=0.27",
+]
+
+[project.scripts]
+clinigate = "clinigate.cli:app"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["clinigate*"]
+
+[tool.setuptools.package-data]
+"clinigate.db" = ["*.surql"]
+"clinigate" = ["prompts/*.jinja"]
+"clinigate.web" = ["static/*.html"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+addopts = "--ignore=tests/live"
+markers = ["live: needs a running Ollama + SurrealDB (opt-in: pytest -m live tests/live)"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+ignore = ["E501"]
