@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-config
+data:
+  config.toml: |
+    [models.chat]
+    local_provider = "ollama"
+    local_model = "{{ .Values.models.chat }}"
+
+    [models.embedding]
+    local_provider = "ollama"
+    local_model = "{{ .Values.models.embedding }}"
+
+    [surreal]
+    url = "ws://{{ .Release.Name }}-surreal:8000/rpc"
+    namespace = "clinigate"
+    database = "clinigate"
+    user = "{{ .Values.surreal.user }}"
+    password = "{{ .Values.surreal.password }}"
+
+    [boundary]
+    policy = "{{ .Values.boundary.policy }}"
+    classifiers = {{ .Values.boundary.classifiers | toJson }}
+    audit_path = "data/audit.jsonl"

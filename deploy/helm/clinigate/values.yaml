@@ -1,0 +1,31 @@
+image:
+  repository: clinigate
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 8080
+
+# Ollama stays on the host machine (GPU); k3d exposes it as host.k3d.internal.
+ollamaApiBase: "http://host.k3d.internal:11434"
+
+models:
+  chat: "qwen3:8b"
+  embedding: "nomic-embed-text"
+
+boundary:
+  policy: "redact"          # redact | block
+  classifiers: ["regex"]
+
+surreal:
+  image: surrealdb/surrealdb:v3.1
+  user: root
+  password: root            # dev chart; real deployments use a Secret
+  storage: 1Gi
+
+# KNOWN LIMIT (dev chart): the app pod's /app/data — including the egress
+# audit log, a compliance artifact — is an emptyDir and dies with the pod.
+# A real deployment gives it a PVC or ships audit lines to a log sink.
+
+resources: {}

@@ -31,6 +31,59 @@ def clean(text: str) -> str:
     return _THINK_RE.sub("", text or "").strip()
 
 
+class ThinkFilter:
+    """Chunk-safe <think> stripper for streams.
+
+    Deltas can split a tag across chunks, so a regex over single deltas can't
+    work; this holds back the longest possible partial tag and drops
+    everything between <think> and </think>. Leading whitespace before the
+    first visible character is also dropped (mirrors clean())."""
+
+    _OPEN, _CLOSE = "<think>", "</think>"
+
+    def __init__(self):
+        self._buf = ""
+        self._in_think = False
+        self._started = False
+
+    def _emit(self, text: str) -> str:
+        if not self._started:
+            text = text.lstrip()
+            if text:
+                self._started = True
+        return text
+
+    def feed(self, delta: str) -> str:
+        self._buf += delta
+        out = ""
+        while True:
+            if self._in_think:
+                idx = self._buf.find(self._CLOSE)
+                if idx == -1:
+                    # Keep only a tail that could still be a partial close tag.
+                    self._buf = self._buf[-(len(self._CLOSE) - 1):]
+                    return out
+                self._buf = self._buf[idx + len(self._CLOSE):]
+                self._in_think = False
+            else:
+                idx = self._buf.find(self._OPEN)
+                if idx == -1:
+                    hold = len(self._OPEN) - 1
+                    if len(self._buf) > hold:
+                        out += self._emit(self._buf[:-hold])
+                        self._buf = self._buf[-hold:]
+                    return out
+                out += self._emit(self._buf[:idx])
+                self._buf = self._buf[idx + len(self._OPEN):]
+                self._in_think = True
+
+    def flush(self) -> str:
+        out = "" if self._in_think else self._emit(self._buf)
+        self._buf = ""
+        self._in_think = False
+        return out
+
+
 class GuardedChat:
     """A chat adapter that cannot send an unguarded prompt."""
 
@@ -48,6 +101,19 @@ class GuardedChat:
     async def ainvoke(self, prompt: str):
         guarded = self.gate.guard(prompt, self.destination)
         return await self._adapter.ainvoke(guarded)
+
+    async def astream(self, prompt: str):
+        """Yield cleaned answer deltas. The gate guards the OUTBOUND prompt
+        once, before the first byte streams; <think> blocks are filtered."""
+        guarded = self.gate.guard(prompt, self.destination)
+        think = ThinkFilter()
+        async for delta in self._adapter.astream(guarded):
+            visible = think.feed(delta)
+            if visible:
+                yield visible
+        tail = think.flush()
+        if tail:
+            yield tail
 
 
 def build_guarded_chat(

@@ -99,6 +99,25 @@ class TestNif:
         assert f.classifier == "regex"
         assert f.validated is True
 
+    def test_positive_official_spaced_grouping(self):
+        # Regression (adversarial review): invoices print NIFs as 3-3-3.
+        f = only(CLF.classify("NIF: 123 456 789 on the invoice"))
+        assert f.label == "NIF"
+        assert f.text == "123 456 789"
+        assert f.validated is True
+
+    def test_negative_spaced_grouping_failing_checksum(self):
+        assert CLF.classify("NIF: 123 456 780 on the invoice") == []
+
+    def test_nif_inside_email_redacts_whole_email(self):
+        # Regression (adversarial review): the checksum-valid NIF embedded in
+        # the address must not shrink coverage — the whole EMAIL is one finding.
+        from clinigate.boundary.redact import redact
+        text = "Send results to maria.silva.123456789@clinicasaude.pt"
+        findings = CLF.classify(text)
+        assert [f.label for f in findings] == ["EMAIL"]
+        assert redact(text, findings).text == "Send results to [REDACTED:EMAIL]"
+
     def test_negative_fails_mod11_by_one(self):
         # Same 9-digit shape, check digit off by one: must NOT be reported.
         assert CLF.classify("o NIF do doente é 123456780.") == []
@@ -178,6 +197,12 @@ class TestPhonePt:
         assert f.label == "PHONE_PT"
         assert f.text == "+351 212 345 678"
 
+    def test_positive_with_00351_dialing_prefix(self):
+        # Regression (adversarial review): the 00-dialing form was missed.
+        f = only(CLF.classify("tel 00351 912 345 678"))
+        assert f.label == "PHONE_PT"
+        assert f.text == "00351 912 345 678"
+
     def test_negative_invalid_mobile_prefix(self):
         # 98x is not a PT mobile prefix (only 91/92/93/96).
         assert CLF.classify("ligar para 984 345 678 amanhã") == []
@@ -201,6 +226,12 @@ class TestSnsUtenteContextGating:
         f = only(CLF.classify("SNS: 987654321"))
         assert f.label == "SNS_UTENTE"
         assert f.text == "987654321"
+
+    def test_spaced_grouping_with_cue(self):
+        # Regression (adversarial review): utente numbers print as 3-3-3 too.
+        f = only(CLF.classify("utente n.º 987 654 321"))
+        assert f.label == "SNS_UTENTE"
+        assert f.text == "987 654 321"
 
 
 class TestDateOfBirthContextGating:
@@ -245,11 +276,16 @@ def mk(label, start, end, *, validated=False, score=1.0, clf="regex"):
 
 
 class TestResolveOverlaps:
-    def test_validated_beats_longer_unvalidated(self):
-        loser = mk("CREDIT_CARD", 0, 25, validated=False)
-        winner = mk("NIF", 2, 11, validated=True)
-        kept = resolve_overlaps([loser, winner])
-        assert kept == [winner]
+    def test_overlap_merges_to_union_span_never_narrows_coverage(self):
+        # Regression (adversarial review): a shorter validated finding inside
+        # a longer one must NOT shrink coverage to its own span — the merged
+        # finding covers the union, attributed to the longest member.
+        outer = mk("CREDIT_CARD", 0, 25, validated=False)
+        inner = mk("NIF", 2, 11, validated=True)
+        kept = resolve_overlaps([outer, inner])
+        assert len(kept) == 1
+        assert (kept[0].start, kept[0].end) == (0, 25)
+        assert kept[0].label == "CREDIT_CARD"
 
     def test_longer_beats_shorter_when_both_unvalidated(self):
         long = mk("IBAN", 0, 25)

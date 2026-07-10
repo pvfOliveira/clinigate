@@ -13,10 +13,10 @@ from clinigate.retrieve import hybrid_search
 
 async def answer_question(
     question: str, store, config, embedder_fn,
-    force_cloud: bool = False, gate: EgressGate | None = None,
+    force_cloud: bool = False, gate: EgressGate | None = None, k: int = 10,
 ) -> dict:
     """Answer from the corpus. Returns {"answer", "citations"}."""
-    chunks = await hybrid_search(store, embedder_fn, question, k=10)
+    chunks = await hybrid_search(store, embedder_fn, question, k=k)
     prompt = render("ask_answer", {"question": question, "chunks": chunks})
     chat = build_guarded_chat(config, content=prompt, force_cloud=force_cloud, gate=gate)
     msg = await chat.ainvoke(prompt)

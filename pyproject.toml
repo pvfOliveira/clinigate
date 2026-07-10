@@ -16,6 +16,7 @@ dependencies = [
     "python-dotenv>=1.0",
     "fastapi>=0.104",
     "uvicorn[standard]>=0.24",
+    "httpx>=0.27",  # direct Ollama NDJSON streaming (esperanto buffers streams)
 ]
 
 [project.optional-dependencies]
@@ -24,6 +25,18 @@ dev = [
     "pytest-asyncio>=0.23",
     "ruff>=0.5",
     "httpx>=0.27",
+]
+presidio = [
+    "presidio-analyzer>=2.2,<3",
+    "spacy>=3.8,<4",
+    # The spaCy model is NOT a PEP 508 dep (direct URLs make the package
+    # unpublishable). Install it as a separate documented step:
+    #   uv pip install https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
+]
+eval = [
+    "ragas>=0.4,<0.5",
+    "litellm>=1.60",
+    "langchain-community>=0.3,<0.4",  # ChatLiteLLM + OllamaEmbeddings (removed in langchain 1.0)
 ]
 
 [project.scripts]
@@ -40,6 +53,7 @@ include = ["clinigate*"]
 "clinigate.db" = ["*.surql"]
 "clinigate" = ["prompts/*.jinja"]
 "clinigate.web" = ["static/*.html"]
+"clinigate.eval" = ["golden/*.jsonl", "golden/*.md"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

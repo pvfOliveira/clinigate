@@ -14,8 +14,9 @@ class RedactionResult(BaseModel):
 
 def redact(text: str, findings: list[Finding]) -> RedactionResult:
     """Replace each finding's span with [REDACTED:LABEL], right-to-left so
-    earlier offsets stay valid. Overlaps are resolved first."""
-    resolved = resolve_overlaps(findings)
+    earlier offsets stay valid. Overlapping findings are merged to their
+    union span first — coverage is never narrowed by overlap resolution."""
+    resolved = resolve_overlaps(findings, text)
     out = text
     for f in sorted(resolved, key=lambda f: f.start, reverse=True):
         out = out[:f.start] + f"[REDACTED:{f.label}]" + out[f.end:]

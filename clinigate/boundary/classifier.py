@@ -43,21 +43,39 @@ class ClassifierProtocol(Protocol):
     def classify(self, text: str) -> list[Finding]: ...
 
 
-def resolve_overlaps(findings: list[Finding]) -> list[Finding]:
-    """Collapse overlapping findings to one winner per span.
+def resolve_overlaps(findings: list[Finding], text: str | None = None) -> list[Finding]:
+    """Merge overlapping findings so COVERAGE is never lost.
 
-    Priority: validated beats unvalidated, then longer span, then higher
-    score. Needed because e.g. the digits of an IBAN can also look like a
-    credit card, and two classifiers may both flag the same span.
+    Overlapping findings collapse into ONE finding spanning their union;
+    only the label attribution is resolved (longest span wins, then
+    validated, then score). Dropping the "loser" instead would leak its
+    non-overlapped remainder: in 'maria.silva.123456789@clinic.pt' the
+    embedded checksum-valid NIF must not shrink redaction to just the
+    digits — the whole email span is covered, labeled EMAIL.
+
+    `text` (the original input) lets a merged finding carry the exact
+    union slice; without it the representative's text is kept.
     """
-    ordered = sorted(
-        findings,
-        key=lambda f: (f.validated, f.end - f.start, f.score),
-        reverse=True,
-    )
-    kept: list[Finding] = []
-    for f in ordered:
-        if any(f.start < k.end and k.start < f.end for k in kept):
+    if not findings:
+        return []
+    ordered = sorted(findings, key=lambda f: (f.start, -(f.end - f.start)))
+    clusters: list[list[Finding]] = [[ordered[0]]]
+    for f in ordered[1:]:
+        if f.start < max(m.end for m in clusters[-1]):
+            clusters[-1].append(f)
+        else:
+            clusters.append([f])
+    out: list[Finding] = []
+    for cluster in clusters:
+        rep = max(cluster, key=lambda f: (f.end - f.start, f.validated, f.score))
+        if len(cluster) == 1:
+            out.append(rep)
             continue
-        kept.append(f)
-    return sorted(kept, key=lambda f: f.start)
+        start = min(m.start for m in cluster)
+        end = max(m.end for m in cluster)
+        out.append(Finding(
+            label=rep.label, start=start, end=end,
+            text=text[start:end] if text is not None else rep.text,
+            classifier=rep.classifier, score=rep.score, validated=rep.validated,
+        ))
+    return out

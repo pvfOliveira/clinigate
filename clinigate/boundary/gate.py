@@ -34,7 +34,7 @@ class EgressGate:
         findings: list[Finding] = []
         for clf in self.classifiers:
             findings.extend(clf.classify(text))
-        return resolve_overlaps(findings)
+        return resolve_overlaps(findings, text)
 
     def guard(self, text: str, destination: str) -> str:
         """Gate one outbound payload. Returns the text that may cross."""

@@ -54,7 +54,7 @@ class BoundaryConfig(BaseModel):
     """
     policy: str = "redact"  # redact | block
     classifiers: list[str] = ["regex"]  # regex | presidio
-    audit_path: str = "data/audit.jsonl"
+    audit_path: Optional[str] = "data/audit.jsonl"  # None = in-memory only
 
 
 class Config(BaseModel):

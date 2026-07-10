@@ -112,19 +112,26 @@ _PATTERNS: list[PatternSpec] = [
         validator=cc_cidadao_valid,
     ),
     PatternSpec(
+        # Contiguous or the official 3-3-3 grouping ("123 456 789") — invoices
+        # print NIFs spaced; the checksum validator strips separators anyway.
+        # First digit 1-8: covers individuals (1-3), non-residents (45),
+        # companies (5), public bodies (6), herança indivisa etc. (7x) and
+        # sole traders (8). Only the 9x range is excluded (phone collision).
         "NIF",
-        re.compile(r"(?<!\d)[123568]\d{8}(?!\d)"),
+        re.compile(r"(?<!\d)[1-8]\d{2}[ .]?\d{3}[ .]?\d{3}(?!\d)"),
         validator=nif_valid,
     ),
     PatternSpec(
+        # +351 or the 00351 dialing form, or bare national format.
         "PHONE_PT",
-        re.compile(r"(?<![\d+])(?:\+351[ .\-]?)?(?:2\d|9[1236])\d[ .\-]?\d{3}[ .\-]?\d{3}(?!\d)"),
+        re.compile(r"(?<![\d+])(?:(?:\+|00)351[ .\-]?)?(?:2\d|9[1236])\d[ .\-]?\d{3}[ .\-]?\d{3}(?!\d)"),
     ),
     PatternSpec(
-        # Número de utente do SNS: 9 digits with no public checksum, so it is
-        # only reported in context ("SNS"/"utente" within a few chars).
+        # Número de utente do SNS: 9 digits (contiguous or 3-3-3 spaced) with
+        # no public checksum, so it is only reported in context ("SNS"/
+        # "utente" within a few chars).
         "SNS_UTENTE",
-        re.compile(r"(?i)(?:sns|utente)\D{0,12}(\d{9})(?!\d)"),
+        re.compile(r"(?i)(?:sns|utente)\D{0,12}(\d{3}[ .]?\d{3}[ .]?\d{3})(?!\d)"),
         group=1,
     ),
     PatternSpec(
@@ -136,7 +143,7 @@ _PATTERNS: list[PatternSpec] = [
         # birth-date cue precedes ("DOB", "born", "data de nascimento", ...).
         "DATE_OF_BIRTH",
         re.compile(
-            r"(?i)(?:dob|date of birth|born(?: on)?|data de nascimento|nascimento|nascid[oa](?: em)?)"
+            r"(?i)(?:dob|date of birth|born(?: on)?|data de nascimento|nascimento|nascid[oa](?: em| a)?)"
             r"\W{0,5}(\d{1,4}[/\-.]\d{1,2}[/\-.]\d{1,4})"
         ),
         group=1,
@@ -164,4 +171,4 @@ class RegexClassifier:
                     label=spec.label, start=start, end=end, text=candidate,
                     classifier=self.name, validated=spec.validator is not None,
                 ))
-        return resolve_overlaps(findings)
+        return resolve_overlaps(findings, text)

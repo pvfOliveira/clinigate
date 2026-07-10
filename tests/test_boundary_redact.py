@@ -46,15 +46,26 @@ class TestRedact:
         ]
         assert redact(text, findings).text == "X [REDACTED:EMAIL] Y [REDACTED:NIF] Z"
 
-    def test_overlapping_findings_resolved_before_redaction(self):
+    def test_overlapping_findings_merge_to_union_before_redaction(self):
+        # Regression (adversarial review): overlap resolution must never
+        # narrow what gets redacted — the union span is covered, labeled by
+        # the longest member.
         text = "abcdefghij"
         findings = [
             mk("A", 0, 10, "abcdefghij"),
-            mk("B", 2, 6, "cdef", validated=True),  # validated wins
+            mk("B", 2, 6, "cdef", validated=True),
         ]
         result = redact(text, findings)
-        assert result.text == "ab[REDACTED:B]ghij"
-        assert [f.label for f in result.findings] == ["B"]
+        assert result.text == "[REDACTED:A]"
+        assert [f.label for f in result.findings] == ["A"]
+
+    def test_partial_overlap_covers_both_remainders(self):
+        # 'maria.silva.123456789@clinic.pt' class of leak: neither finding's
+        # non-overlapped remainder may survive redaction.
+        text = "0123456789ABCDEF"
+        findings = [mk("X", 0, 10, text[0:10]), mk("Y", 6, 14, text[6:14])]
+        result = redact(text, findings)
+        assert result.text == "[REDACTED:X]EF"
 
     def test_round_trip_with_real_classifier(self):
         secrets = {

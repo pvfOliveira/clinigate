@@ -1,14 +1,15 @@
 """Thin FastAPI web UI over the clinigate library (chat-centric, local-only)."""
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Optional
 
 from fastapi import Depends, FastAPI
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from clinigate.chat import chat_turn
+from clinigate.chat import chat_turn, chat_turn_stream
 from clinigate.config import Config
 from clinigate.embedding import generate_embedding
 from clinigate.errors import ConfigurationError, classify_error
@@ -101,6 +102,21 @@ def create_app(config: Config) -> FastAPI:
                    cfg: Config = Depends(get_config),
                    embed=Depends(get_embedder)):
         return await chat_turn(ss, store, cfg, sid, req.message, embed)
+
+    @app.post("/api/sessions/{sid}/chat/stream")
+    async def chat_stream(sid: str, req: ChatRequest,
+                          ss: SessionStore = Depends(get_session_store),
+                          store: Store = Depends(get_store),
+                          cfg: Config = Depends(get_config),
+                          embed=Depends(get_embedder)):
+        async def sse():
+            try:
+                async for event in chat_turn_stream(ss, store, cfg, sid, req.message, embed):
+                    yield f"data: {json.dumps(event)}\n\n"
+            except Exception as exc:  # errors mid-stream can't become HTTP 5xx
+                _, message = classify_error(exc)
+                yield f"data: {json.dumps({'type': 'error', 'detail': message})}\n\n"
+        return StreamingResponse(sse(), media_type="text/event-stream")
 
     @app.get("/api/sources")
     async def list_sources(store: Store = Depends(get_store)):

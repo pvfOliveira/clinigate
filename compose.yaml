@@ -1,0 +1,29 @@
+services:
+  surreal:
+    image: surrealdb/surrealdb:v3.1
+    # The image runs as a non-root user which cannot write to a fresh named
+    # volume (root-owned). Dev-only chart-parity shortcut; a hardened setup
+    # chowns the volume in an init step instead.
+    user: root
+    command: start --user root --pass root rocksdb:/data/db
+    volumes:
+      - surreal-data:/data
+  app:
+    build: .
+    ports:
+      # Loopback only — the UI has no auth; binding 0.0.0.0 would publish
+      # the raw-PII corpus to the LAN and break the local-only trust story.
+      - "127.0.0.1:8080:8080"
+    environment:
+      OLLAMA_API_BASE: http://host.docker.internal:11434
+    volumes:
+      - ./deploy/config.container.toml:/app/config.toml:ro
+      - app-data:/app/data
+    depends_on:
+      - surreal
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  surreal-data:
+  app-data:

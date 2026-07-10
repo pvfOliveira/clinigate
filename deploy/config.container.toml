@@ -1,0 +1,24 @@
+# Container flavor: SurrealDB lives at the `surreal` service; Ollama stays on
+# the HOST (Apple-silicon GPU) — reachable as host.docker.internal (compose)
+# or host.k3d.internal (k3d). esperanto reads OLLAMA_API_BASE from the env,
+# which the compose file / Helm values set; models here name roles only.
+
+[models.chat]
+local_provider = "ollama"
+local_model = "qwen3:8b"
+
+[models.embedding]
+local_provider = "ollama"
+local_model = "nomic-embed-text"
+
+[surreal]
+url = "ws://surreal:8000/rpc"
+namespace = "clinigate"
+database = "clinigate"
+user = "root"
+password = "root"
+
+[boundary]
+policy = "redact"
+classifiers = ["regex"]
+audit_path = "data/audit.jsonl"

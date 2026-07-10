@@ -9,6 +9,7 @@ import typer
 
 from clinigate.config import load_config
 from clinigate.embedding import generate_embedding
+from clinigate.eval.cli import eval_app
 from clinigate.ingest import ingest_source
 from clinigate.retrieve import hybrid_search
 from clinigate.store import Store
@@ -18,6 +19,7 @@ boundary_app = typer.Typer(help="Inspect the egress boundary: classify, redact, 
 sessions_app = typer.Typer(help="Manage chat sessions.")
 app.add_typer(boundary_app, name="boundary")
 app.add_typer(sessions_app, name="sessions")
+app.add_typer(eval_app, name="eval")
 
 _state = {"config_path": "config.toml"}
 
@@ -61,16 +63,82 @@ def init():
 
 
 @app.command()
-def ingest(source: str, title: Optional[str] = typer.Option(None, "--title")):
+def ingest(
+    source: str,
+    title: Optional[str] = typer.Option(None, "--title"),
+    async_: bool = typer.Option(False, "--async", help="Enqueue for the worker instead of ingesting now (--title is ignored; the worker re-extracts it)."),
+):
     """Ingest a local file or URL into the corpus."""
     try:
         cfg, store = _load()
+        if async_:
+            from clinigate.jobs import JobQueue
+            res = asyncio.run(JobQueue(cfg.surreal).enqueue(source))
+            if res.status == "queued":
+                typer.echo(f"Queued {source} -> {res.job_id}  (run `clinigate worker`)")
+            elif res.status == "exists":
+                typer.echo(f"Already pending: {res.job_id}")
+            else:
+                typer.echo("Skipped (already ingested).")
+            return
         result = asyncio.run(ingest_source(
             source, store, cfg, chunk_size=cfg.chunking.chunk_size, title=title))
         if result.created:
             typer.echo(f"Ingested {source} -> {result.source_id}")
         else:
             typer.echo(f"Skipped (already ingested): {result.source_id}")
+    except typer.Exit:
+        raise
+    except Exception as e:
+        _fail(e)
+
+
+@app.command()
+def worker(
+    once: bool = typer.Option(False, "--once", help="Drain due jobs, then exit."),
+    poll_interval: float = typer.Option(2.0, "--poll-interval", help="Seconds between empty polls."),
+):
+    """Run the ingestion worker (Ctrl-C to stop)."""
+    try:
+        from clinigate.worker import run_worker
+        cfg, _ = _load()
+        asyncio.run(run_worker(cfg, once=once, poll_interval=poll_interval))
+    except KeyboardInterrupt:
+        typer.echo("\nWorker stopped.")
+    except typer.Exit:
+        raise
+    except Exception as e:
+        _fail(e)
+
+
+@app.command()
+def jobs(status: Optional[str] = typer.Option(
+        None, "--status", help="Filter: queued|running|done|failed.")):
+    """List ingestion jobs."""
+    try:
+        from clinigate.jobs import JobQueue
+        cfg, _ = _load()
+        rows = asyncio.run(JobQueue(cfg.surreal).list_jobs(status=status))
+        if not rows:
+            typer.echo("No jobs.")
+        for j in rows:
+            detail = j["source_id"] or j["error"] or ""
+            typer.echo(f"{j['id']}  [{j['status']}, attempts={j['attempts']}]  {j['origin']}  {detail}")
+    except typer.Exit:
+        raise
+    except Exception as e:
+        _fail(e)
+
+
+@app.command()
+def retry(job_id: str):
+    """Requeue a failed job — or a 'running' one orphaned by a killed worker."""
+    try:
+        from clinigate.jobs import JobQueue
+        cfg, _ = _load()
+        requeued = asyncio.run(JobQueue(cfg.surreal).requeue(job_id))
+        typer.echo("Requeued." if requeued
+                   else "Not found (only 'failed' or 'running' jobs can be retried).")
     except typer.Exit:
         raise
     except Exception as e:

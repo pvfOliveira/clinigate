@@ -27,8 +27,9 @@ prompt ─────────────┤
 
 - **`ClassifierProtocol`** — classifiers are plug-ins (structural typing, no
   inheritance). Shipped: `regex` (deterministic patterns + checksum
-  validation: NIF mod-11, IBAN mod-97, Luhn, Cartão de Cidadão check digit).
-  Next: `presidio` (NER — catches names, which regex honestly cannot).
+  validation: NIF mod-11, IBAN mod-97, Luhn, Cartão de Cidadão check digit)
+  and `presidio` (local NER — catches names, which regex honestly cannot;
+  `pip install -e ".[presidio]"` + the spaCy model, see pyproject).
 - **Redact-at-egress** — span-based, classifier-agnostic; the original text
   never leaves. Policy `block` aborts the call instead.
 - **Audit log** — JSONL, append-only, records **every** decision (allow AND
@@ -49,7 +50,29 @@ clinigate ingest samples/clinic_handbook.md
 clinigate ask "What is the cancellation policy?"
 clinigate boundary check "Patient maria@example.com, NIF 123456789"
 clinigate boundary audit
-clinigate serve   # web UI on http://127.0.0.1:8080
+clinigate serve   # web UI (streaming chat) on http://127.0.0.1:8080
+
+# incremental ingestion via the job queue
+clinigate ingest new-doc.md --async && clinigate worker --once && clinigate jobs
+
+# RAGAS eval over the golden set (local judge)
+uv pip install -e ".[eval]" && clinigate eval run
+```
+
+## Deploy
+
+Two flavors, mirroring dev and cluster:
+
+```bash
+# Compose (dev): SurrealDB container + app container, Ollama stays on the host
+docker compose up --build
+
+# Helm on k3d (local k8s): app + SurrealDB StatefulSet, Ollama on the host GPU
+docker build -t clinigate:0.1.0 .
+k3d cluster create clinigate
+k3d image import clinigate:0.1.0 -c clinigate
+helm install clinigate deploy/helm/clinigate
+kubectl port-forward svc/clinigate 8080:8080
 ```
 
 ## Honesty table
@@ -59,13 +82,14 @@ clinigate serve   # web UI on http://127.0.0.1:8080
 | Local-first pipeline end-to-end (Ollama + SurrealDB) | ✅ working |
 | Deterministic PII boundary: classify → redact/block → audit | ✅ working |
 | Checksum-gated matches (NIF / IBAN / Luhn / CC check digit) | ✅ working, unit-tested |
-| Presidio NER plug-in (names) | 🔜 planned |
-| API-egress mode (cloud route, redaction enforced live) | 🔜 planned |
-| Streaming (SSE) | 🔜 planned |
-| RAGAS eval on a golden set | 🔜 planned |
-| Helm chart on k3d | 🔜 planned |
+| Presidio NER plug-in (names) | ✅ working (en_core_web_sm; PT phones stay the regex plug-in's job — sm scores them 0.4) |
+| Streaming (SSE) | ✅ working — web UI + `/chat/stream`, chunk-safe `<think>` filtering |
+| Incremental ingestion (job queue + worker, retry/backoff) | ✅ working |
+| RAGAS eval on a golden set (faithfulness / answer relevancy / context precision / context recall) | ✅ harness + 8-item golden set, local Ollama judge |
+| Helm chart on k3d | ✅ deployed and exercised live (ingest + streaming chat inside the cluster) |
+| API-egress mode (cloud route) | ✅ gated + audited by construction and under test; live cloud call not yet exercised (no API key on the dev host) |
 | Semantic / LLM-judge guardrails | ❌ declared gap — deterministic + NER only, on purpose |
-| Auth / multi-tenancy / tokenization-FPE | ❌ out of scope |
+| Auth / multi-tenancy / tokenization-FPE | ❌ out of scope — the job of dedicated data-protection platforms |
 
 ## Design notes
 
