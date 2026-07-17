@@ -1,0 +1,5 @@
+# Pinned prompt templates (OWASP ASI04). Regenerate deliberately:
+#   shasum -a 256 clinigate/prompts/*.jinja > prompts.lock  (keep this header)
+1a7a5127fb164d4c916334bad07169cf0b5c77221a0109fc8ea84b87f6cee047  clinigate/prompts/ask_answer.jinja
+161b88da31dababe6ebf3203e5ec67b9b8498384cf22fd8870707844bf87117c  clinigate/prompts/chat_answer.jinja
+d82b4025800f08ef84b81a276562dcf47fc960206e00a220cc7c17970cdec2a4  clinigate/prompts/chat_reformulate.jinja
