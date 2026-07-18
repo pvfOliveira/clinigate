@@ -3,9 +3,10 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from clinigate.boundary.audit import AuditLog
+from portcullis.patterns import generic, pt
+
+from clinigate.boundary import AuditLog, RegexClassifier
 from clinigate.boundary.gate import EgressGate
-from clinigate.boundary.regex_classifier import RegexClassifier
 from clinigate.generate import GuardedChat, clean
 from clinigate.routing import Route
 
@@ -26,7 +27,9 @@ class FakeAdapter:
 
 def make_chat(route: Route) -> tuple[GuardedChat, FakeAdapter]:
     adapter = FakeAdapter()
-    gate = EgressGate([RegexClassifier()], AuditLog(None), policy="redact")
+    gate = EgressGate(
+        [RegexClassifier([*generic.PATTERNS, *pt.PATTERNS])], AuditLog(None), policy="redact"
+    )
     return GuardedChat(adapter, gate, route), adapter
 
 
@@ -52,7 +55,7 @@ class TestGuardedChat:
         assert EMAIL not in sent
         assert "123456789" not in sent
         assert "[REDACTED:EMAIL]" in sent
-        assert "[REDACTED:NIF]" in sent
+        assert "[REDACTED:PT_NIF]" in sent
         assert chat.gate.audit.records[-1].decision == "redact"
 
     async def test_local_route_adapter_receives_prompt_untouched(self):
@@ -61,7 +64,7 @@ class TestGuardedChat:
         assert adapter.prompts == [PII_PROMPT]
         rec = chat.gate.audit.records[-1]
         assert rec.decision == "allow"
-        assert rec.classifiers == []
+        assert rec.n_findings == 0  # local bypass: not even classified
 
     async def test_cloud_route_clean_prompt_passes_through(self):
         chat, adapter = make_chat(CLOUD_ROUTE)

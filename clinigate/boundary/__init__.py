@@ -1,14 +1,17 @@
-"""The egress boundary: pluggable PII classification, redaction, audit."""
-from clinigate.boundary.audit import AuditLog, AuditRecord, load_audit
-from clinigate.boundary.classifier import ClassifierProtocol, Finding, resolve_overlaps
+"""The egress boundary: pluggable PII classification, redaction, audit.
+
+Now a thin adapter over the portcullis library (see gate.py's docstring).
+These re-exports keep clinigate's existing import surface (`from
+clinigate.boundary import ...`) stable for callers and tests.
+"""
+from portcullis import AuditLog, ClassifierProtocol, Finding, RegexClassifier, load_audit
+from portcullis.audit.jsonl import AuditRecord
+
 from clinigate.boundary.gate import EgressGate, build_gate
-from clinigate.boundary.redact import RedactionResult, redact
-from clinigate.boundary.regex_classifier import RegexClassifier
 
 __all__ = [
     "AuditLog", "AuditRecord", "load_audit",
-    "ClassifierProtocol", "Finding", "resolve_overlaps",
+    "ClassifierProtocol", "Finding",
     "EgressGate", "build_gate",
-    "RedactionResult", "redact",
     "RegexClassifier",
 ]

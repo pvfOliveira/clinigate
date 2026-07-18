@@ -284,8 +284,8 @@ def boundary_check(
         gate = build_gate(cfg)
         findings = gate.inspect(text)
         for f in findings:
-            typer.echo(f"{f.label:<15} [{f.start}:{f.end}]  {f.text}  "
-                       f"(classifier={f.classifier}, validated={f.validated})")
+            typer.echo(f"{f.label:<15} [{f.start}:{f.end}]  {text[f.start:f.end]}  "
+                       f"(classifier={f.classifier}, confidence={f.confidence})")
         if not findings:
             typer.echo("No findings.")
         try:
@@ -302,9 +302,9 @@ def boundary_check(
 def boundary_audit(last: int = typer.Option(20, "--last")):
     """Show the tail of the egress audit log."""
     try:
-        from clinigate.boundary.audit import load_audit
+        from portcullis import load_audit
         cfg, _ = _load()
-        records = load_audit(cfg.boundary.audit_path, last=last)
+        records = load_audit(cfg.boundary.audit_path)[-last:]
         if not records:
             typer.echo("Audit log is empty.")
         for r in records:

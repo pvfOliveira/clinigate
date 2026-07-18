@@ -99,13 +99,13 @@ class GuardedChat:
         return f"cloud:{self.route.provider}"
 
     async def ainvoke(self, prompt: str):
-        guarded = self.gate.guard(prompt, self.destination)
+        guarded = await self.gate.aguard(prompt, self.destination)
         return await self._adapter.ainvoke(guarded)
 
     async def astream(self, prompt: str):
         """Yield cleaned answer deltas. The gate guards the OUTBOUND prompt
         once, before the first byte streams; <think> blocks are filtered."""
-        guarded = self.gate.guard(prompt, self.destination)
+        guarded = await self.gate.aguard(prompt, self.destination)
         think = ThinkFilter()
         async for delta in self._adapter.astream(guarded):
             visible = think.feed(delta)

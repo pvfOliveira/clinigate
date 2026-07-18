@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import json
 
-from clinigate.boundary.audit import AuditLog
-from clinigate.boundary.classifier import Finding
+from portcullis.patterns import generic, pt
+
+from clinigate.boundary import AuditLog, Finding, RegexClassifier
 from clinigate.boundary.gate import EgressGate
-from clinigate.boundary.regex_classifier import RegexClassifier
 from clinigate.config import BoundaryConfig, ChatConfig, Config, ModelRole
 from clinigate.errors import EgressBlockedError, StoreError
 from clinigate.generate import GuardedChat
@@ -33,7 +33,7 @@ class NameOnlyClassifier:
         if idx == -1:
             return []
         return [Finding(label="PERSON", start=idx, end=idx + len(needle),
-                        text=needle, classifier=self.name, score=0.9)]
+                        classifier=self.name, confidence=0.9)]
 
 
 class TestMultiClassifierGate:
@@ -41,10 +41,13 @@ class TestMultiClassifierGate:
         # Regression guard: gate.inspect() must EXTEND across classifiers —
         # `findings = clf.classify(text)` (assignment) would keep only the
         # last classifier's findings and un-redact the rest.
-        gate = EgressGate([RegexClassifier(), NameOnlyClassifier()], AuditLog())
+        gate = EgressGate(
+            [RegexClassifier([*generic.PATTERNS, *pt.PATTERNS]), NameOnlyClassifier()],
+            AuditLog(),
+        )
         text = "Maria Silva, NIF 123456789, thanks"
         labels = {f.label for f in gate.inspect(text)}
-        assert labels == {"PERSON", "NIF"}
+        assert labels == {"PERSON", "PT_NIF"}
         out = gate.guard(text, "cloud:test")
         assert "Maria Silva" not in out
         assert "123456789" not in out
@@ -138,7 +141,7 @@ class TestReformulationBranchGuarded:
         assert len(adapter.prompts) == 2  # reformulate + answer
         for prompt in adapter.prompts:
             assert "123456789" not in prompt
-            assert "[REDACTED:NIF]" in prompt
+            assert "[REDACTED:PT_NIF]" in prompt
         assert result["answer"] == "the answer"
 
 

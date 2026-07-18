@@ -1,25 +1,34 @@
-"""The egress gate: classify -> redact/block -> audit, at the trust edge.
+"""The egress gate, now a thin adapter over the portcullis library.
 
 Local calls are trusted (the whole point of local-first) and pass through
-unclassified — but still audited, so the log shows every egress decision.
-Cloud calls are classified by every configured plug-in; findings are either
-redacted out of the payload or block the call, per policy.
+unclassified -- but still audited. Cloud calls go through portcullis's
+Gate: every configured classifier runs, overlaps resolve, policy decides
+redact/block, and every decision lands in the JSONL audit.
+
+Historical note: the boundary package used to vendor all of this; it was
+extracted into the portcullis library, and this adapter keeps clinigate's
+public surface (guard -> str, EgressBlockedError, local bypass) stable.
+Tie-break nuance vs the old vendored code: overlap-resolution attribution
+now breaks ties by (span length, confidence) -- the old `validated` flag
+is gone (checksum-validated and pattern-only findings both default to
+confidence 1.0 until the library's calibration tier lands).
 """
 from __future__ import annotations
 
 from collections import Counter
 from typing import Sequence
 
-from clinigate.boundary.audit import AuditLog
-from clinigate.boundary.classifier import ClassifierProtocol, Finding, resolve_overlaps
-from clinigate.boundary.redact import redact
+from portcullis import AuditLog, Finding, Gate, Policy
+from portcullis.classifiers.regex import RegexClassifier
+from portcullis.patterns import generic, pt
+
 from clinigate.errors import ConfigurationError, EgressBlockedError
 
 
 class EgressGate:
     def __init__(
         self,
-        classifiers: Sequence[ClassifierProtocol],
+        classifiers: Sequence,
         audit: AuditLog,
         policy: str = "redact",
     ):
@@ -28,57 +37,52 @@ class EgressGate:
         self.classifiers = list(classifiers)
         self.audit = audit
         self.policy = policy
+        self._gate = Gate(self.classifiers, policy=Policy(default=policy), audit=audit)
 
     def inspect(self, text: str) -> list[Finding]:
         """Run every plug-in and resolve cross-classifier overlaps."""
-        findings: list[Finding] = []
-        for clf in self.classifiers:
-            findings.extend(clf.classify(text))
-        return resolve_overlaps(findings, text)
+        return self._gate.inspect(text)
+
+    def _local_allow(self, text: str, destination: str) -> str:
+        self.audit.record(
+            channel="chat", destination=destination, decision="allow",
+            labels=[], n_findings=0, original=text, text_out=text,
+        )
+        return text
+
+    def _finish(self, result, destination: str) -> str:
+        if result.decision == "block":
+            labels = dict(Counter(f.label for f in result.findings))
+            raise EgressBlockedError(
+                f"Egress to {destination} blocked: found {labels}."
+            )
+        return result.text
 
     def guard(self, text: str, destination: str) -> str:
         """Gate one outbound payload. Returns the text that may cross."""
         if destination == "local":
-            self.audit.record(
-                destination=destination, decision="allow", labels={},
-                classifiers=[], original_text=text, final_text=text,
-            )
-            return text
-
-        names = [c.name for c in self.classifiers]
-        findings = self.inspect(text)
-        labels = dict(Counter(f.label for f in findings))
-        if not findings:
-            self.audit.record(
-                destination=destination, decision="allow", labels={},
-                classifiers=names, original_text=text, final_text=text,
-            )
-            return text
-        if self.policy == "block":
-            self.audit.record(
-                destination=destination, decision="block", labels=labels,
-                classifiers=names, original_text=text, final_text="",
-            )
-            raise EgressBlockedError(
-                f"Egress to {destination} blocked: found {labels}."
-            )
-        result = redact(text, findings)
-        self.audit.record(
-            destination=destination, decision="redact", labels=labels,
-            classifiers=names, original_text=text, final_text=result.text,
+            return self._local_allow(text, destination)
+        return self._finish(
+            self._gate.guard(text, channel="chat", destination=destination), destination
         )
-        return result.text
+
+    async def aguard(self, text: str, destination: str) -> str:
+        """Async twin of guard -- classification runs off the event loop."""
+        if destination == "local":
+            return self._local_allow(text, destination)
+        return self._finish(
+            await self._gate.aguard(text, channel="chat", destination=destination), destination
+        )
 
 
 def build_gate(config) -> EgressGate:
     """Assemble the gate from config: named plug-ins, audit path, policy."""
-    classifiers: list[ClassifierProtocol] = []
+    classifiers = []
     for name in config.boundary.classifiers:
         if name == "regex":
-            from clinigate.boundary.regex_classifier import RegexClassifier
-            classifiers.append(RegexClassifier())
+            classifiers.append(RegexClassifier([*generic.PATTERNS, *pt.PATTERNS]))
         elif name == "presidio":
-            from clinigate.boundary.presidio_classifier import PresidioClassifier
+            from portcullis.classifiers.presidio import PresidioClassifier
             classifiers.append(PresidioClassifier())
         else:
             raise ConfigurationError(f"Unknown boundary classifier '{name}'.")

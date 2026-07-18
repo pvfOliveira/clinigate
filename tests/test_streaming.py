@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import json
 
-from clinigate.boundary.audit import AuditLog
+from portcullis.patterns import generic, pt
+
+from clinigate.boundary import AuditLog, RegexClassifier
 from clinigate.boundary.gate import EgressGate
-from clinigate.boundary.regex_classifier import RegexClassifier
 from clinigate.generate import GuardedChat, ThinkFilter
 from clinigate.routing import Route
 
@@ -60,7 +61,7 @@ PII_PROMPT = "Summarize for maria.exemplo@example.com the plan"
 class TestGuardedChatStream:
     async def test_cloud_route_streams_guarded_prompt(self):
         adapter = FakeStreamAdapter(["<think>x</think>", "hi ", "there"])
-        gate = EgressGate([RegexClassifier()], AuditLog(), policy="redact")
+        gate = EgressGate([RegexClassifier([*generic.PATTERNS, *pt.PATTERNS])], AuditLog(), policy="redact")
         chat = GuardedChat(adapter, gate, Route("anthropic", "m", "cloud"))
         out = "".join([d async for d in chat.astream(PII_PROMPT)])
         assert out == "hi there"
@@ -71,7 +72,7 @@ class TestGuardedChatStream:
 
     async def test_local_route_prompt_untouched(self):
         adapter = FakeStreamAdapter(["ok"])
-        gate = EgressGate([RegexClassifier()], AuditLog(), policy="redact")
+        gate = EgressGate([RegexClassifier([*generic.PATTERNS, *pt.PATTERNS])], AuditLog(), policy="redact")
         chat = GuardedChat(adapter, gate, Route("ollama", "m", "local"))
         out = "".join([d async for d in chat.astream(PII_PROMPT)])
         assert out == "ok"
@@ -112,7 +113,7 @@ class TestChatTurnStream:
             chat_mod, "build_guarded_chat",
             lambda config, content="", force_cloud=False, gate=None: GuardedChat(
                 adapter,
-                gate or EgressGate([RegexClassifier()], AuditLog()),
+                gate or EgressGate([RegexClassifier([*generic.PATTERNS, *pt.PATTERNS])], AuditLog()),
                 Route("ollama", "m", "local"),
             ),
         )
