@@ -18,7 +18,7 @@ from __future__ import annotations
 from collections import Counter
 from typing import Sequence
 
-from portcullis import AuditLog, Finding, Gate, Policy
+from portcullis import AuditLog, ClassifierProtocol, Finding, Gate, Policy
 from portcullis.classifiers.regex import RegexClassifier
 from portcullis.patterns import generic, pt
 
@@ -28,7 +28,7 @@ from clinigate.errors import ConfigurationError, EgressBlockedError
 class EgressGate:
     def __init__(
         self,
-        classifiers: Sequence,
+        classifiers: Sequence[ClassifierProtocol],
         audit: AuditLog,
         policy: str = "redact",
     ):

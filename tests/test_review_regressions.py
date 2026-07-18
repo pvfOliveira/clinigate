@@ -156,7 +156,7 @@ class TestSSEMidStreamError:
 
         async def exploding_stream(ss, store, cfg, sid, message, embed):
             yield {"type": "delta", "text": "par"}
-            raise EgressBlockedError("Egress to cloud:test blocked: found {'NIF': 1}.")
+            raise EgressBlockedError("Egress to cloud:test blocked: found {'PT_NIF': 1}.")
 
         monkeypatch.setattr(web_mod, "chat_turn_stream", exploding_stream)
         app = web_mod.create_app(_config())
