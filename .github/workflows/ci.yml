@@ -12,9 +12,9 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.12"
-      - name: Install
-        run: uv venv && uv pip install -e ".[dev]"
+      - name: Install (locked)
+        run: uv sync --extra dev
       - name: Lint
-        run: .venv/bin/ruff check clinigate/ tests/
+        run: uv run ruff check clinigate/ tests/
       - name: Unit tests (no Ollama/SurrealDB needed)
-        run: .venv/bin/python -m pytest tests/ -q
+        run: uv run pytest tests/ -q
