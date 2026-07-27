@@ -1,15 +1,15 @@
 # clinigate
 
-**Local-first, PII-aware RAG for a small clinic, with a controlled egress
-boundary.** Everything — extraction, embeddings, retrieval, generation — runs
-on-premise by default (Ollama + SurrealDB). A cloud model is a *tested
+**Local-first, PII-aware RAG for a small-clinic scenario, with a controlled
+egress boundary.** Everything — extraction, embeddings, retrieval, generation —
+runs on-premise by default (Ollama + SurrealDB). A cloud model is a *tested
 alternative*, not the default: any payload routed off-machine first passes a
 pluggable PII classification boundary that redacts (or blocks) and writes an
 append-only audit log of every egress decision.
 
-This is a ground-up rebuild of a clinic-shaped RAG assistant scenario for a small
-clinic, seeded from [ragcore](https://github.com/pvfOliveira/ragcore)
-(same author) and rebuilt around one thesis: **the interesting problem in
+This is a clinic-shaped system built from scratch to force real healthcare
+constraints, seeded from [ragcore](https://github.com/pvfOliveira/ragcore)
+(same author) and built around one thesis: **the interesting problem in
 healthcare RAG isn't retrieval — it's controlling what crosses the trust
 boundary.**
 

@@ -1,6 +1,7 @@
 [project]
 name = "clinigate"
 version = "0.1.0"
+license = "Apache-2.0"
 description = "Local-first, PII-aware clinic RAG with a controlled egress boundary"
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
