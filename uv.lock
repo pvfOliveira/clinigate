@@ -2235,7 +2235,7 @@ wheels = [
 [[package]]
 name = "portcullis"
 version = "0.2.0"
-source = { git = "https://github.com/pvfOliveira/portcullis.git?rev=v0.2.0#1e7abeffbfba2835df9fec94e95b36b989019165" }
+source = { git = "https://github.com/pvfOliveira/portcullis.git?rev=v0.2.0#c001dd6ac67a28f4db64eb5a99101083804c5f2c" }
 dependencies = [
     { name = "pydantic" },
 ]
