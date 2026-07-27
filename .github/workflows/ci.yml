@@ -15,6 +15,6 @@ jobs:
       - name: Install (locked)
         run: uv sync --extra dev
       - name: Lint
-        run: uv run ruff check clinigate/ tests/
+        run: uv run --extra dev ruff check clinigate/ tests/
       - name: Unit tests (no Ollama/SurrealDB needed)
-        run: uv run pytest tests/ -q
+        run: uv run --extra dev pytest tests/ -q
