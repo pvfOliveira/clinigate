@@ -18,7 +18,7 @@ dependencies = [
     "fastapi>=0.104",
     "uvicorn[standard]>=0.24",
     "httpx>=0.27",  # direct Ollama NDJSON streaming (esperanto buffers streams)
-    "portcullis @ git+https://github.com/pvfOliveira/portcullis.git@b2bdc24a3f20cf40fa611c72deefe4ec42fc01a5",
+    "portcullis @ git+https://github.com/pvfOliveira/portcullis.git@v0.2.0",
 ]
 
 [project.optional-dependencies]

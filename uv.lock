@@ -449,7 +449,7 @@ requires-dist = [
     { name = "langchain-community", marker = "extra == 'eval'", specifier = ">=0.3,<0.4" },
     { name = "litellm", marker = "extra == 'eval'", specifier = ">=1.60" },
     { name = "numpy", specifier = ">=1.26" },
-    { name = "portcullis", git = "https://github.com/pvfOliveira/portcullis.git?rev=b2bdc24a3f20cf40fa611c72deefe4ec42fc01a5" },
+    { name = "portcullis", git = "https://github.com/pvfOliveira/portcullis.git?rev=v0.2.0" },
     { name = "presidio-analyzer", marker = "extra == 'presidio'", specifier = ">=2.2,<3" },
     { name = "pydantic", specifier = ">=2.9" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
@@ -2234,8 +2234,8 @@ wheels = [
 
 [[package]]
 name = "portcullis"
-version = "0.1.0"
-source = { git = "https://github.com/pvfOliveira/portcullis.git?rev=b2bdc24a3f20cf40fa611c72deefe4ec42fc01a5#b2bdc24a3f20cf40fa611c72deefe4ec42fc01a5" }
+version = "0.2.0"
+source = { git = "https://github.com/pvfOliveira/portcullis.git?rev=v0.2.0#95ac65906f118e6c6fe6c3b192e7eae683f4d465" }
 dependencies = [
     { name = "pydantic" },
 ]
@@ -2956,7 +2956,7 @@ resolution-markers = [
     "python_full_version < '3.12' and sys_platform != 'emscripten' and sys_platform != 'win32'",
 ]
 dependencies = [
-    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" } },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/7a/97/5a3609c4f8d58b039179648e62dd220f89864f56f7357f5d4f45c29eb2cc/scipy-1.17.1.tar.gz", hash = "sha256:95d8e012d8cb8816c226aef832200b1d45109ed4464303e997c5b13122b297c0", size = 30573822, upload-time = "2026-02-23T00:26:24.851Z" }
 wheels = [
@@ -2992,7 +2992,7 @@ resolution-markers = [
     "python_full_version >= '3.12' and sys_platform != 'emscripten' and sys_platform != 'win32'",
 ]
 dependencies = [
-    { name = "numpy", version = "2.5.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "numpy", version = "2.5.1", source = { registry = "https://pypi.org/simple" } },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/a7/25/c2700dfaf6442b4effaa91af24ebce5dc9d31bb4a69706313aae70d72cd0/scipy-1.18.0.tar.gz", hash = "sha256:67b2ad2ad54c72ca6d04975a9b2df8c3638c34ddd5b28738e94fc2b57929d378", size = 30774447, upload-time = "2026-06-19T15:01:43.456Z" }
 wheels = [
@@ -3013,8 +3013,8 @@ name = "secretstorage"
 version = "3.5.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "cryptography", marker = "sys_platform != 'emscripten' and sys_platform != 'win32'" },
-    { name = "jeepney", marker = "sys_platform != 'emscripten' and sys_platform != 'win32'" },
+    { name = "cryptography" },
+    { name = "jeepney" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/1c/03/e834bcd866f2f8a49a85eaff47340affa3bfa391ee9912a952a1faa68c7b/secretstorage-3.5.0.tar.gz", hash = "sha256:f04b8e4689cbce351744d5537bf6b1329c6fc68f91fa666f60a380edddcd11be", size = 19884, upload-time = "2025-11-23T19:02:53.191Z" }
 wheels = [
