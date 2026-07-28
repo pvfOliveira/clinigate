@@ -8,6 +8,4 @@ __pycache__/
 config.toml
 .env
 tests/
-docs/
-.gitea/
 deploy/helm/

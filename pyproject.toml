@@ -60,8 +60,7 @@ include = ["clinigate*"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
-addopts = "--ignore=tests/live"
-markers = ["live: needs a running Ollama + SurrealDB (opt-in: pytest -m live tests/live)"]
+markers = ["live: spins up a scratch surreal process (skips when the binary is absent)"]
 
 [tool.ruff]
 line-length = 100
