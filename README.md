@@ -1,5 +1,7 @@
 # clinigate
 
+[![CI](https://github.com/pvfOliveira/clinigate/actions/workflows/ci.yml/badge.svg)](https://github.com/pvfOliveira/clinigate/actions/workflows/ci.yml)
+
 **Local-first, PII-aware RAG for a small-clinic scenario, with a controlled
 egress boundary.** Everything — extraction, embeddings, retrieval, generation —
 runs on-premise by default (Ollama + SurrealDB). A cloud model is a *tested
@@ -45,18 +47,18 @@ surreal start --user root --pass root rocksdb:./data/db &
 uv venv && uv pip install -e ".[dev]"
 cp config.example.toml config.toml && cp .env.example .env
 
-clinigate init
-clinigate ingest samples/clinic_handbook.md
-clinigate ask "What is the cancellation policy?"
-clinigate boundary check "Patient maria@example.com, NIF 123456789"
-clinigate boundary audit
-clinigate serve   # web UI (streaming chat) on http://127.0.0.1:8080
+uv run clinigate init
+uv run clinigate ingest samples/clinic_handbook.md
+uv run clinigate ask "What is the cancellation policy?"
+uv run clinigate boundary check "Patient maria@example.com, NIF 123456789"
+uv run clinigate boundary audit
+uv run clinigate serve   # web UI (streaming chat) on http://127.0.0.1:8080
 
 # incremental ingestion via the job queue
-clinigate ingest new-doc.md --async && clinigate worker --once && clinigate jobs
+uv run clinigate ingest new-doc.md --async && uv run clinigate worker --once && uv run clinigate jobs
 
 # RAGAS eval over the golden set (local judge)
-uv pip install -e ".[eval]" && clinigate eval run
+uv pip install -e ".[eval]" && uv run clinigate eval run
 ```
 
 ## Deploy
