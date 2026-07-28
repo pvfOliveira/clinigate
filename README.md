@@ -37,6 +37,38 @@ prompt ─────────────┤
 - **Audit log** — JSONL, append-only, records **every** decision (allow AND
   redact AND block) with label counts and a hash prefix — never the PII.
 
+## What the boundary does
+
+The classify → redact path needs no database and no services — it is pure
+code, so you can see the product in one command. This transcript is a real
+run from this checkout:
+
+```console
+$ uv run clinigate boundary check "Patient maria@example.com, NIF 123456789"
+EMAIL           [8:25]  maria@example.com  (classifier=regex, confidence=0.8)
+PT_NIF          [31:40]  123456789  (classifier=regex, confidence=1.0)
+
+Egress payload:
+Patient [REDACTED:EMAIL], NIF [REDACTED:PT_NIF]
+```
+
+That same run appended exactly one line to `data/audit.jsonl` — here it is,
+verbatim:
+
+```json
+{"ts": "2026-07-28T10:27:30.076287+00:00", "channel": "chat", "destination": "cloud:check", "decision": "redact", "labels": ["EMAIL", "PT_NIF"], "n_findings": 2, "sha256_16": "b6830121cd1c5fb2", "chars_in": 40, "chars_out": 47, "fail_open": false, "incident": null, "n_dropped_low_confidence": 0, "tokenizer": null, "synthesizer": null}
+```
+
+That audit line **is** the product: decision, labels, counts, span arithmetic
+and a hash prefix answer "what left the machine, when, and why" — without the
+log itself becoming a second copy of the PII. The RAG pipeline around it is
+the clinic scenario; the decision record is what would survive an inspection.
+
+The boundary itself now lives in
+[portcullis](https://github.com/pvfOliveira/portcullis), the standalone
+egress-gate library I extracted from this code — clinigate is its reference
+consumer.
+
 ## Quickstart
 
 ```bash
